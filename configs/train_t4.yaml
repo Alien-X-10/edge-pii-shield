@@ -1,0 +1,93 @@
+# edge-pii-shield Phase 2: Kaggle T4 GPU (16 GB VRAM) training & INT8 ONNX export config.
+
+labels_config: configs/labels.yaml
+
+model:
+  # Default backbone: fast on T4 and sub-20ms on laptop CPU after INT8 quantization.
+  backbone: microsoft/deberta-v3-small
+  attn_implementation: null
+  trust_remote_code: false
+
+  # Preset: multilingual / Devanagari & Hinglish coverage (heavier than deberta-v3-small)
+  # backbone: microsoft/mdeberta-v3-base
+  # attn_implementation: null
+  # trust_remote_code: false
+
+  # Preset: long-context encoder (eager attention required for reliable ONNX export)
+  # backbone: answerdotai/ModernBERT-base
+  # attn_implementation: eager
+  # trust_remote_code: false
+
+tokenization:
+  max_length: 512
+  doc_stride: 64
+
+training:
+  # Strict Kaggle T4 settings (T4 lacks native BF16 tensor cores; always use FP16)
+  fp16: true
+  bf16: false
+  per_device_train_batch_size: 16
+  per_device_eval_batch_size: 32
+  gradient_accumulation_steps: 2
+  learning_rate: 3.0e-5
+  num_train_epochs: 3
+  warmup_ratio: 0.1
+  weight_decay: 0.01
+  max_grad_norm: 1.0
+  lr_scheduler_type: cosine
+  logging_steps: 50
+  eval_strategy: epoch
+  save_strategy: epoch
+  save_total_limit: 2
+  seed: 42
+  dataloader_num_workers: 2
+
+# Sensitivity-weighted CrossEntropyLoss weights mapped to tiers in configs/labels.yaml.
+loss_weights:
+  outside: 1.0      # O tokens
+  contextual: 2.0   # B-* / I-* tokens for CONTEXTUAL entities (PERSON, ADDRESS, ORG)
+  mandatory: 3.5    # B-* / I-* tokens for MANDATORY entities (EMAIL, PHONE, GOV_ID, FINANCIAL, MEDICAL, SECRET_KEY)
+
+# Dataset caps chosen so a full Kaggle T4 run completes comfortably within 2-3 hours.
+datasets:
+  max_samples_per_dataset: 45000
+  hf_sources:
+    - name: ai4privacy/pii-masking-300k
+      adapter: ai4privacy
+      split: train
+      max_samples: 45000
+      languages:
+        - en
+      required: true
+    - name: nvidia/Nemotron-PII
+      adapter: nemotron_pii
+      split: train
+      max_samples: 25000
+      required: false
+  synthetic:
+    num_noisy_chat: 2500
+    num_hard_negatives: 1000
+    noisy_stress_case_prob: 0.35
+    noisy_stress_whitespace_prob: 0.25
+    noisy_stress_typo_prob: 0.12
+
+split:
+  train_ratio: 0.8
+  val_ratio: 0.1
+  test_ratio: 0.1
+  seed: 42
+
+calibration:
+  target_mandatory_recall: 0.97
+  threshold_min: 0.15
+  threshold_max: 0.65
+  threshold_step: 0.05
+  match_mode: overlap
+
+export:
+  opset_version: 14
+  quantize_op_types:
+    - MatMul
+    - Gemm
+  onnx_int8_filename: model_int8.onnx
+  max_acceptable_recall_drop: 0.02

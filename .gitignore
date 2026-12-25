@@ -1,0 +1,28 @@
+# Virtual environments
+.venv/
+venv/
+
+# Model weights and downloaded Kaggle export bundles (keep models/.gitkeep)
+*.onnx
+*.onnx.data
+models/export_bundle/
+
+# Local source/export archives
+edge-pii-shield-src.zip
+
+# Python caches and build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+
+# Raw training datasets
+data/raw/
+
+# Local env files
+.env
+.env.*

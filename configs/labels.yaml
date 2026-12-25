@@ -1,0 +1,198 @@
+version: 1
+outside_label: O
+
+# Ordering of entities defines deterministic BIO label2id / id2label indices:
+# 0: O, 1: B-PERSON, 2: I-PERSON, ..., 17: B-SECRET_KEY, 18: I-SECRET_KEY
+entities:
+  - name: PERSON
+    tier: CONTEXTUAL
+    priority: 55
+    description: Individual personal names (first, last, full names, or usernames tied to a person).
+    aliases:
+      - PER
+      - NAME
+      - FULL_NAME
+      - FIRSTNAME
+      - FIRST_NAME
+      - MIDDLENAME
+      - MIDDLE_NAME
+      - LASTNAME
+      - LAST_NAME
+      - GIVENNAME
+      - GIVEN_NAME
+      - SURNAME
+      - USERNAME
+      - USER_NAME
+      - PATIENT
+      - DOCTOR
+      - STAFF
+
+  - name: EMAIL
+    tier: MANDATORY
+    priority: 85
+    description: Electronic mail addresses.
+    aliases:
+      - EMAIL_ADDRESS
+      - E_MAIL
+      - MAIL
+
+  - name: PHONE
+    tier: MANDATORY
+    priority: 80
+    description: Landline, mobile, Indian, and international telephone numbers.
+    aliases:
+      - PHONE_NUMBER
+      - PHONENUMBER
+      - PHONE_NUM
+      - TEL
+      - TELEPHONE
+      - MOBILE
+      - CELL
+      - FAX
+      - CONTACT_NUMBER
+
+  - name: ADDRESS
+    tier: CONTEXTUAL
+    priority: 60
+    description: Physical postal/street addresses and network IP addresses.
+    aliases:
+      - LOC
+      - LOCATION
+      - STREET
+      - STREET_ADDRESS
+      - STREETADDRESS
+      - BUILDINGNUM
+      - SECONDARYADDRESS
+      - FULL_ADDRESS
+      - HOME_ADDRESS
+      - CITY
+      - STATE
+      - ZIP
+      - ZIPCODE
+      - ZIP_CODE
+      - POSTCODE
+      - POSTAL_CODE
+      - COUNTY
+      - COUNTRY
+      - GPE
+      - IP_ADDRESS
+      - IP
+      - IPV4
+      - IPV6
+
+  - name: GOV_ID
+    tier: MANDATORY
+    priority: 95
+    description: Government-issued personal or tax identifiers (SSN, passport, driver license, PAN, Aadhaar).
+    aliases:
+      - SSN
+      - SOCIAL_SECURITY
+      - SOCIAL_SECURITY_NUMBER
+      - PASSPORT
+      - PASSPORT_NUMBER
+      - DRIVER_LICENSE
+      - DRIVERS_LICENSE
+      - DRIVER_LICENSE_NUMBER
+      - ID_CARD
+      - IDCARDNUM
+      - ID_NUM
+      - NATIONAL_ID
+      - TAX_ID
+      - TAXNUM
+      - TIN
+      - PAN
+      - PAN_NUMBER
+      - AADHAAR
+      - AADHAR
+      - AADHAAR_NUMBER
+      - VOTER_ID
+      - EIN
+      - NRP
+
+  - name: FINANCIAL
+    tier: MANDATORY
+    priority: 90
+    description: Payment cards, bank accounts, routing/IFSC/SWIFT/IBAN codes, and payment handles.
+    aliases:
+      - CREDIT_CARD
+      - CREDITCARDNUMBER
+      - CARD_NUMBER
+      - CC
+      - DEBIT_CARD
+      - BANK_ACCOUNT
+      - ACCOUNTNUMBER
+      - ACCOUNT_NUM
+      - IBAN
+      - SWIFT
+      - BIC
+      - IFSC
+      - IFSC_CODE
+      - ROUTING_NUMBER
+      - CRYPTO
+      - BITCOINADDRESS
+      - CVV
+      - CREDITCARDCVV
+      - UPI
+      - UPI_ID
+
+  - name: MEDICAL
+    tier: MANDATORY
+    priority: 75
+    description: Protected health information, medical records, diagnoses, medications, and procedures.
+    aliases:
+      - HEALTHCARE_ID
+      - MEDICAL_RECORD
+      - MEDICAL_RECORD_NUMBER
+      - MRN
+      - DIAGNOSIS
+      - CONDITION
+      - HEALTH_CONDITION
+      - HEALTH_INFO
+      - DISEASE
+      - MEDICATION
+      - DRUG
+      - TREATMENT
+      - PROCEDURE
+      - SYMPTOM
+      - HEALTH_PLAN
+      - BLOOD_TYPE
+      - PHI
+      - MEDICAL_LICENSE
+
+  - name: ORG
+    tier: CONTEXTUAL
+    priority: 40
+    description: Organizations, companies, employers, vendors, hospitals, and institutions.
+    aliases:
+      - ORGANIZATION
+      - COMPANY
+      - COMPANYNAME
+      - COMPANY_NAME
+      - EMPLOYER
+      - INSTITUTION
+      - VENDOR
+      - BANK_NAME
+      - HOSPITAL
+      - AGENCY
+
+  - name: SECRET_KEY
+    tier: MANDATORY
+    priority: 100
+    description: Credentials, API keys, JWTs, bearer tokens, passwords, and private keys.
+    aliases:
+      - API_KEY
+      - APIKEY
+      - SECRET
+      - TOKEN
+      - ACCESS_TOKEN
+      - AUTH_TOKEN
+      - BEARER_TOKEN
+      - PRIVATE_KEY
+      - SSH_KEY
+      - CLIENT_SECRET
+      - PASSWORD
+      - PASS
+      - PWD
+      - PASSCODE
+      - JWT
+      - CREDENTIAL

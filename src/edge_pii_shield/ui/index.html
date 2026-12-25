@@ -1,0 +1,1106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>edge-pii-shield — Local Reversible Privacy Firewall</title>
+  <style>
+    :root {
+      --bg: #080d16;
+      --bg-elevated: #0f1726;
+      --bg-card: #131d30;
+      --bg-input: #0b1220;
+      --border: #22314d;
+      --border-strong: #334a73;
+      --text: #e6edf7;
+      --text-muted: #93a4bf;
+      --text-dim: #64748b;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --green: #34d399;
+      --green-bg: rgba(16, 185, 129, 0.14);
+      --amber: #fbbf24;
+      --amber-bg: rgba(245, 158, 11, 0.14);
+      --red: #f87171;
+      --red-bg: rgba(239, 68, 68, 0.16);
+      --radius: 12px;
+      --radius-sm: 8px;
+      --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, "Cascadia Code", "Fira Code", Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background:
+        radial-gradient(1200px 420px at 15% -10%, rgba(56, 189, 248, 0.11), transparent 65%),
+        radial-gradient(900px 380px at 88% -8%, rgba(52, 211, 153, 0.08), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      min-height: 100vh;
+    }
+
+    .shell {
+      max-width: 1460px;
+      margin: 0 auto;
+      padding: 20px 22px 36px;
+    }
+
+    /* Header & Status Bar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 20px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(52, 211, 153, 0.2));
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.18rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .status-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .metric-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .metric-pill strong {
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-weight: 600;
+    }
+
+    .metric-pill.hybrid {
+      background: var(--green-bg);
+      border-color: rgba(52, 211, 153, 0.45);
+      color: var(--green);
+    }
+
+    .metric-pill.fallback {
+      background: var(--amber-bg);
+      border-color: rgba(251, 191, 36, 0.45);
+      color: var(--amber);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: currentColor;
+    }
+
+    /* Controls Bar */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 16px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 16px;
+    }
+
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .controls-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-dim);
+      font-weight: 600;
+      margin-right: 4px;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text);
+      font-size: 0.82rem;
+      padding: 7px 12px;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.05s ease;
+    }
+
+    button:hover:not(:disabled) {
+      border-color: var(--border-strong);
+      background: #1a2740;
+    }
+
+    button:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .preset-btn.active {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.14);
+      color: #bfe9fd;
+    }
+
+    .session-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .session-input-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 4px 8px;
+    }
+
+    .session-input-wrap span {
+      font-size: 0.74rem;
+      color: var(--text-dim);
+      font-weight: 600;
+    }
+
+    .session-input-wrap input {
+      width: 148px;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 0.79rem;
+    }
+
+    .toggle-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle-inline input {
+      accent-color: var(--accent);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      border-color: #38bdf8;
+      color: #f8fafc;
+      font-weight: 600;
+      padding: 8px 16px;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(135deg, #0369a1, #0284c7);
+      border-color: #7dd3fc;
+    }
+
+    /* 3-Stage Pipeline Grid */
+    .pipeline {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 1080px) {
+      .pipeline {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .stage {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      min-height: 360px;
+      overflow: hidden;
+    }
+
+    .stage-header {
+      padding: 12px 15px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(19, 29, 48, 0.72);
+    }
+
+    .stage-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+
+    .step-num {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      display: grid;
+      place-items: center;
+      font-size: 0.74rem;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .zone-badge {
+      font-size: 0.69rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .zone-local {
+      background: rgba(56, 189, 248, 0.12);
+      border-color: rgba(56, 189, 248, 0.35);
+      color: #7dd3fc;
+    }
+
+    .zone-wire {
+      background: var(--green-bg);
+      border-color: rgba(52, 211, 153, 0.42);
+      color: var(--green);
+    }
+
+    .zone-restore {
+      background: rgba(167, 139, 250, 0.14);
+      border-color: rgba(167, 139, 250, 0.42);
+      color: #c4b5fd;
+    }
+
+    .stage-body {
+      padding: 14px 15px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    textarea {
+      width: 100%;
+      flex: 1;
+      min-height: 225px;
+      resize: vertical;
+      background: var(--bg-input);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      font-family: var(--font-mono);
+      font-size: 0.83rem;
+      line-height: 1.55;
+      outline: none;
+    }
+
+    textarea:focus {
+      border-color: var(--accent);
+    }
+
+    .payload-box {
+      flex: 1;
+      min-height: 225px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      font-family: var(--font-mono);
+      font-size: 0.83rem;
+      line-height: 1.68;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-y: auto;
+      color: #dbeafe;
+    }
+
+    .placeholder-empty {
+      color: var(--text-dim);
+      font-family: var(--font-sans);
+      font-style: italic;
+    }
+
+    .stage-footer {
+      padding: 10px 15px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.77rem;
+      color: var(--text-muted);
+      background: rgba(11, 18, 32, 0.55);
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .entity-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 1px 7px;
+      margin: 0 1px;
+      border-radius: 5px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+      vertical-align: baseline;
+    }
+
+    .chip-SECRET_KEY { background: rgba(239, 68, 68, 0.2); border-color: rgba(248, 113, 113, 0.55); color: #fecaca; }
+    .chip-FINANCIAL  { background: rgba(245, 158, 11, 0.2); border-color: rgba(251, 191, 36, 0.55); color: #fde68a; }
+    .chip-GOV_ID     { background: rgba(249, 115, 22, 0.2); border-color: rgba(251, 146, 60, 0.55); color: #fed7aa; }
+    .chip-EMAIL      { background: rgba(59, 130, 246, 0.2); border-color: rgba(96, 165, 250, 0.55); color: #bfdbfe; }
+    .chip-PHONE      { background: rgba(6, 182, 212, 0.2); border-color: rgba(34, 211, 238, 0.55); color: #a5f3fc; }
+    .chip-PERSON     { background: rgba(168, 85, 247, 0.2); border-color: rgba(192, 132, 252, 0.55); color: #e9d5ff; }
+    .chip-ADDRESS    { background: rgba(16, 185, 129, 0.2); border-color: rgba(52, 211, 153, 0.55); color: #a7f3d0; }
+    .chip-MEDICAL    { background: rgba(236, 72, 153, 0.2); border-color: rgba(244, 114, 182, 0.55); color: #fbcfe8; }
+    .chip-ORG        { background: rgba(99, 102, 241, 0.2); border-color: rgba(129, 140, 248, 0.55); color: #c7d2fe; }
+    .chip-DEFAULT    { background: rgba(148, 163, 184, 0.2); border-color: rgba(148, 163, 184, 0.45); color: #e2e8f0; }
+
+    .view-tabs {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      background: var(--bg-input);
+    }
+
+    .view-tabs button {
+      border: none;
+      border-radius: 0;
+      padding: 4px 10px;
+      font-size: 0.74rem;
+      background: transparent;
+      color: var(--text-muted);
+    }
+
+    .view-tabs button.active {
+      background: rgba(167, 139, 250, 0.2);
+      color: #ddd6fe;
+      font-weight: 600;
+    }
+
+    .error-banner {
+      display: none;
+      margin-bottom: 14px;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--red-bg);
+      border: 1px solid rgba(248, 113, 113, 0.45);
+      color: #fecaca;
+      font-size: 0.84rem;
+    }
+
+    /* Audit Panel */
+    .audit-panel {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .audit-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(19, 29, 48, 0.65);
+    }
+
+    .audit-header h2 {
+      margin: 0;
+      font-size: 0.92rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .audit-wrap {
+      overflow-x: auto;
+      max-height: 290px;
+      overflow-y: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.79rem;
+    }
+
+    th, td {
+      padding: 9px 14px;
+      text-align: left;
+      border-bottom: 1px solid rgba(34, 49, 77, 0.75);
+      vertical-align: top;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      background: var(--bg-card);
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 0.73rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    td.mono {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+    }
+
+    .event-pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      font-family: var(--font-mono);
+    }
+
+    .ev-redact { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; }
+    .ev-rehydrate { background: rgba(167, 139, 250, 0.16); color: #c4b5fd; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            <path d="m9 12 2 2 4-4"></path>
+          </svg>
+        </div>
+        <div>
+          <h1>edge-pii-shield</h1>
+          <p>Zero-cost, local-first Reversible Edge Privacy Firewall &amp; LLM Gateway</p>
+        </div>
+      </div>
+
+      <div class="status-strip">
+        <div id="modePill" class="metric-pill fallback">
+          <span class="dot"></span>
+          <span id="modeLabel">Checking status...</span>
+        </div>
+        <div class="metric-pill">
+          <span>Process RAM</span>
+          <strong id="rssValue">-- MB</strong>
+        </div>
+        <div class="metric-pill">
+          <span>Redact Latency</span>
+          <strong id="latencyValue">-- ms</strong>
+        </div>
+        <div class="metric-pill">
+          <span>Sessions</span>
+          <strong id="sessionCount">0</strong>
+        </div>
+      </div>
+    </header>
+
+    <div id="errorBanner" class="error-banner" role="alert"></div>
+
+    <section class="controls" aria-label="Demo presets and session controls">
+      <div class="presets">
+        <span class="controls-label">Presets</span>
+        <button type="button" class="preset-btn active" data-preset="support">Messy Support Chat</button>
+        <button type="button" class="preset-btn" data-preset="billing">Financial/Billing Escalation</button>
+        <button type="button" class="preset-btn" data-preset="devops">DevOps Incident with API Key</button>
+        <button type="button" class="preset-btn" data-preset="hard_negative">Hard Negative (Safe Log)</button>
+      </div>
+
+      <div class="session-controls">
+        <div class="session-input-wrap" title="Consistent session ID preserves placeholder mappings across turns">
+          <span>SESSION</span>
+          <input id="sessionIdInput" type="text" value="demo-session-01" aria-label="Session ID" />
+        </div>
+        <label class="toggle-inline">
+          <input id="reuseSessionToggle" type="checkbox" checked />
+          Keep session
+        </label>
+        <button type="button" id="newSessionBtn" title="Generate a fresh session ID">New ID</button>
+        <label class="toggle-inline" id="mockToggleWrap">
+          <input id="useMockToggle" type="checkbox" checked />
+          Mock Cloud LLM
+        </label>
+        <button type="button" id="sendBtn" class="btn-primary">Send Through Privacy Firewall</button>
+      </div>
+    </section>
+
+    <main class="pipeline">
+      <!-- Stage 1 -->
+      <section class="stage">
+        <div class="stage-header">
+          <div class="stage-title">
+            <span class="step-num">1</span>
+            <span>Local Prompt Input</span>
+          </div>
+          <span class="zone-badge zone-local">On-Device Only</span>
+        </div>
+        <div class="stage-body">
+          <textarea id="promptInput" spellcheck="false" aria-label="Local prompt input"></textarea>
+          <div id="detectedSummary" class="chip-row" aria-live="polite"></div>
+        </div>
+        <div class="stage-footer">
+          <span id="charCount">0 chars</span>
+          <span>Shortcut: Ctrl + Enter</span>
+        </div>
+      </section>
+
+      <!-- Stage 2 -->
+      <section class="stage">
+        <div class="stage-header">
+          <div class="stage-title">
+            <span class="step-num">2</span>
+            <span>Outbound Wire Payload</span>
+          </div>
+          <span class="zone-badge zone-wire">Zero Raw PII</span>
+        </div>
+        <div class="stage-body">
+          <div id="wireOutput" class="payload-box">
+            <span class="placeholder-empty">Click "Send Through Privacy Firewall" to inspect the exact sanitized payload that crosses the network boundary.</span>
+          </div>
+        </div>
+        <div class="stage-footer">
+          <span id="wireMeta">Waiting for request</span>
+          <button type="button" id="copyWireBtn" disabled>Copy Wire Text</button>
+        </div>
+      </section>
+
+      <!-- Stage 3 -->
+      <section class="stage">
+        <div class="stage-header">
+          <div class="stage-title">
+            <span class="step-num">3</span>
+            <span>Local Rehydrated Response</span>
+          </div>
+          <div class="view-tabs" role="tablist" aria-label="Response view mode">
+            <button type="button" id="tabRehydrated" class="active" role="tab" aria-selected="true">Rehydrated</button>
+            <button type="button" id="tabWireReply" role="tab" aria-selected="false">Raw Wire Reply</button>
+          </div>
+        </div>
+        <div class="stage-body">
+          <div id="responseOutput" class="payload-box">
+            <span class="placeholder-empty">The assistant response returns with placeholders and is safely restored strictly inside your local session vault.</span>
+          </div>
+        </div>
+        <div class="stage-footer">
+          <span id="responseMeta">Upstream: Mock Cloud LLM</span>
+          <span id="rehydrateLatency">Rehydrate: -- ms</span>
+        </div>
+      </section>
+    </main>
+
+    <section class="audit-panel" aria-label="Privacy-safe audit log">
+      <div class="audit-header">
+        <h2>
+          Live Privacy-Safe Audit Log
+          <span class="zone-badge zone-wire">SHA-256 Hashes Only · Zero Plaintext PII</span>
+        </h2>
+        <div class="session-controls">
+          <span id="auditCount" style="font-size: 0.77rem; color: var(--text-muted);">0 events</span>
+          <button type="button" id="refreshAuditBtn">Refresh</button>
+        </div>
+      </div>
+      <div class="audit-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Event</th>
+              <th>Session</th>
+              <th>Entities</th>
+              <th>Type Breakdown</th>
+              <th>Truncated SHA-256</th>
+              <th>Sources</th>
+              <th>Latency</th>
+            </tr>
+          </thead>
+          <tbody id="auditBody">
+            <tr>
+              <td colspan="8" style="color: var(--text-dim); text-align: center; padding: 20px;">
+                No audit events yet. Send a prompt through the Privacy Firewall to generate metadata-only records.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const SYNTHETIC_PREFIX = "sk-test-";
+      const PRESETS = {
+        support:
+          "Hi support, my name is Jane Doe (synthetic user) and I can't reset my login.\n" +
+          "Please reach me at jane.doe@example.com or +91 90000 12345 (backup: Jane.Doe@Example.com).\n" +
+          "My workstation IP is 192.0.2.15 and my office is 221B Test Street, Example City.",
+        billing:
+          "Urgent billing escalation for Rahul Sample.\n" +
+          "Refund bounced on test card 4111-1111-1111-1111 tied to branch IFSC ABCD0000001.\n" +
+          "Tax PAN on file is ABCPK1234F. Send invoice copy to billing-demo@example.com or (555) 010-2040.",
+        devops:
+          "INC-4082: accidentally pasted credential " +
+          SYNTHETIC_PREFIX + "SyntheticDemoKey000011112222 into staging config!\n" +
+          "Affected node IP: 198.51.100.42. Notify on-call SRE Alex Placeholder at sre-demo@example.com.\n" +
+          "Also rotate Bearer FakeSyntheticBearerTokenValue0123456789 immediately.",
+        hard_negative:
+          "[INFO] 2026-12-25T10:14:22Z service=edge-gateway version=v2.14.3 commit=9f8e7d6c\n" +
+          "HTTP GET /api/v2/catalog?page=4&limit=50 -> 200 OK (18.4 ms)\n" +
+          "Cluster autoscaler kept replicas=6 (target cpu=65%, current=41%). Zero errors reported."
+      };
+
+      const TOKEN_REGEX = /(\[(?:PERSON|EMAIL|PHONE|ADDRESS|GOV_ID|FINANCIAL|MEDICAL|ORG|SECRET_KEY)_[1-9][0-9]*\])/g;
+
+      const els = {
+        modePill: document.getElementById("modePill"),
+        modeLabel: document.getElementById("modeLabel"),
+        rssValue: document.getElementById("rssValue"),
+        latencyValue: document.getElementById("latencyValue"),
+        sessionCount: document.getElementById("sessionCount"),
+        errorBanner: document.getElementById("errorBanner"),
+        promptInput: document.getElementById("promptInput"),
+        detectedSummary: document.getElementById("detectedSummary"),
+        charCount: document.getElementById("charCount"),
+        wireOutput: document.getElementById("wireOutput"),
+        wireMeta: document.getElementById("wireMeta"),
+        copyWireBtn: document.getElementById("copyWireBtn"),
+        responseOutput: document.getElementById("responseOutput"),
+        responseMeta: document.getElementById("responseMeta"),
+        rehydrateLatency: document.getElementById("rehydrateLatency"),
+        sessionIdInput: document.getElementById("sessionIdInput"),
+        reuseSessionToggle: document.getElementById("reuseSessionToggle"),
+        newSessionBtn: document.getElementById("newSessionBtn"),
+        useMockToggle: document.getElementById("useMockToggle"),
+        mockToggleWrap: document.getElementById("mockToggleWrap"),
+        sendBtn: document.getElementById("sendBtn"),
+        tabRehydrated: document.getElementById("tabRehydrated"),
+        tabWireReply: document.getElementById("tabWireReply"),
+        auditBody: document.getElementById("auditBody"),
+        auditCount: document.getElementById("auditCount"),
+        refreshAuditBtn: document.getElementById("refreshAuditBtn"),
+      };
+
+      let lastResult = null;
+      let responseTab = "rehydrated";
+      let upstreamConfigured = false;
+
+      function clearNode(node) {
+        while (node.firstChild) node.removeChild(node.firstChild);
+      }
+
+      function showError(msg) {
+        if (!msg) {
+          els.errorBanner.style.display = "none";
+          els.errorBanner.textContent = "";
+          return;
+        }
+        els.errorBanner.style.display = "block";
+        els.errorBanner.textContent = msg;
+      }
+
+      function labelFromToken(tok) {
+        const inner = tok.slice(1, -1);
+        const idx = inner.lastIndexOf("_");
+        return idx > 0 ? inner.slice(0, idx) : "DEFAULT";
+      }
+
+      function chipClass(label) {
+        const known = ["SECRET_KEY", "FINANCIAL", "GOV_ID", "EMAIL", "PHONE", "PERSON", "ADDRESS", "MEDICAL", "ORG"];
+        return "entity-chip chip-" + (known.includes(label) ? label : "DEFAULT");
+      }
+
+      function renderTokenizedText(container, text) {
+        clearNode(container);
+        if (!text) {
+          const empty = document.createElement("span");
+          empty.className = "placeholder-empty";
+          empty.textContent = "(empty)";
+          container.appendChild(empty);
+          return;
+        }
+        const parts = text.split(TOKEN_REGEX);
+        for (const part of parts) {
+          if (!part) continue;
+          if (/^\[[A-Z_]+_[1-9][0-9]*\]$/.test(part)) {
+            const chip = document.createElement("span");
+            chip.className = chipClass(labelFromToken(part));
+            chip.textContent = part;
+            container.appendChild(chip);
+          } else {
+            container.appendChild(document.createTextNode(part));
+          }
+        }
+      }
+
+      function renderDetectedSummary(spans) {
+        clearNode(els.detectedSummary);
+        if (!spans || spans.length === 0) {
+          const note = document.createElement("span");
+          note.style.fontSize = "0.77rem";
+          note.style.color = "#34d399";
+          note.textContent = "0 PII entities detected";
+          els.detectedSummary.appendChild(note);
+          return;
+        }
+        const counts = {};
+        const sources = new Set();
+        for (const span of spans) {
+          counts[span.label] = (counts[span.label] || 0) + 1;
+          sources.add(span.source);
+        }
+        for (const label of Object.keys(counts).sort()) {
+          const chip = document.createElement("span");
+          chip.className = chipClass(label);
+          chip.textContent = label + " ×" + counts[label];
+          els.detectedSummary.appendChild(chip);
+        }
+        const srcTag = document.createElement("span");
+        srcTag.style.fontSize = "0.74rem";
+        srcTag.style.color = "#93a4bf";
+        srcTag.textContent = "via " + Array.from(sources).sort().join(", ");
+        els.detectedSummary.appendChild(srcTag);
+      }
+
+      function renderResponsePanel() {
+        if (!lastResult) return;
+        if (responseTab === "rehydrated") {
+          clearNode(els.responseOutput);
+          els.responseOutput.textContent = lastResult.rehydrated_response_text;
+        } else {
+          renderTokenizedText(els.responseOutput, lastResult.wire_response_text);
+        }
+        els.responseMeta.textContent =
+          "Upstream: " + (lastResult.upstream_mode === "mock_llm" ? "Mock Cloud LLM" : "OpenAI-Compatible API");
+        els.rehydrateLatency.textContent =
+          "Rehydrate: " + lastResult.rehydrate_latency_ms.toFixed(2) + " ms";
+      }
+
+      function makeSessionId() {
+        const rand = Math.random().toString(16).slice(2, 10);
+        return "demo-" + rand;
+      }
+
+      async function fetchHealth() {
+        try {
+          const resp = await fetch("/health");
+          if (!resp.ok) return;
+          const data = await resp.json();
+
+          upstreamConfigured = Boolean(data.upstream_configured);
+          els.mockToggleWrap.title = upstreamConfigured
+            ? "Uncheck to forward sanitized payloads to your configured UPSTREAM_BASE_URL"
+            : "Configure UPSTREAM_BASE_URL and UPSTREAM_API_KEY env vars to enable live upstream forwarding";
+
+          els.modePill.classList.remove("hybrid", "fallback");
+          if (data.mode === "hybrid_onnx_regex") {
+            els.modePill.classList.add("hybrid");
+            els.modeLabel.textContent = "INT8 ONNX + Regex Hybrid";
+          } else if (data.mode === "onnx_only") {
+            els.modePill.classList.add("hybrid");
+            els.modeLabel.textContent = "INT8 ONNX Only";
+          } else {
+            els.modePill.classList.add("fallback");
+            els.modeLabel.textContent = "Regex Fallback";
+          }
+
+          els.rssValue.textContent = Number(data.process_rss_mb).toFixed(1) + " MB";
+          els.sessionCount.textContent = String(data.active_sessions);
+        } catch (_err) {
+          els.modeLabel.textContent = "Disconnected";
+        }
+      }
+
+      async function fetchAudit() {
+        try {
+          const resp = await fetch("/v1/audit?limit=40");
+          if (!resp.ok) return;
+          const data = await resp.json();
+          const events = data.events || [];
+          els.auditCount.textContent = events.length + " event" + (events.length === 1 ? "" : "s");
+
+          clearNode(els.auditBody);
+          if (events.length === 0) {
+            const tr = document.createElement("tr");
+            const td = document.createElement("td");
+            td.colSpan = 8;
+            td.style.textAlign = "center";
+            td.style.padding = "20px";
+            td.style.color = "#64748b";
+            td.textContent = "No audit events yet. Send a prompt through the Privacy Firewall to generate metadata-only records.";
+            tr.appendChild(td);
+            els.auditBody.appendChild(tr);
+            return;
+          }
+
+          for (const ev of events) {
+            const tr = document.createElement("tr");
+
+            const tdTime = document.createElement("td");
+            tdTime.className = "mono";
+            const dt = new Date(ev.timestamp);
+            tdTime.textContent = isNaN(dt.getTime()) ? String(ev.timestamp) : dt.toLocaleTimeString();
+
+            const tdType = document.createElement("td");
+            const badge = document.createElement("span");
+            badge.className = "event-pill " + (ev.event_type === "redact" ? "ev-redact" : "ev-rehydrate");
+            badge.textContent = ev.event_type;
+            tdType.appendChild(badge);
+
+            const tdSess = document.createElement("td");
+            tdSess.className = "mono";
+            tdSess.textContent = ev.session_id;
+
+            const tdCount = document.createElement("td");
+            tdCount.className = "mono";
+            tdCount.textContent = String(ev.entity_count);
+
+            const tdBreakdown = document.createElement("td");
+            const counts = ev.entity_type_counts || {};
+            const keys = Object.keys(counts);
+            if (keys.length === 0) {
+              tdBreakdown.textContent = "—";
+              tdBreakdown.style.color = "#64748b";
+            } else {
+              tdBreakdown.className = "mono";
+              tdBreakdown.textContent = keys.map((k) => k + ":" + counts[k]).join(" ");
+            }
+
+            const tdHashes = document.createElement("td");
+            tdHashes.className = "mono";
+            const hashes = ev.entity_hashes || [];
+            tdHashes.textContent = hashes.length > 0 ? hashes.slice(0, 3).join(", ") + (hashes.length > 3 ? " …" : "") : "—";
+
+            const tdSources = document.createElement("td");
+            tdSources.className = "mono";
+            tdSources.textContent = (ev.sources || []).join(", ") || "—";
+
+            const tdLat = document.createElement("td");
+            tdLat.className = "mono";
+            tdLat.textContent = Number(ev.latency_ms).toFixed(2) + " ms";
+
+            tr.append(tdTime, tdType, tdSess, tdCount, tdBreakdown, tdHashes, tdSources, tdLat);
+            els.auditBody.appendChild(tr);
+          }
+        } catch (_err) {
+          /* ignore transient polling failures */
+        }
+      }
+
+      async function sendThroughFirewall() {
+        showError("");
+        const text = els.promptInput.value;
+        if (!els.reuseSessionToggle.checked) {
+          els.sessionIdInput.value = makeSessionId();
+        }
+        const sessionId = els.sessionIdInput.value.trim() || makeSessionId();
+        els.sessionIdInput.value = sessionId;
+
+        const useMock = els.useMockToggle.checked;
+        if (!useMock && !upstreamConfigured) {
+          showError(
+            "Live upstream is not configured on the server. Set UPSTREAM_BASE_URL and UPSTREAM_API_KEY, or keep Mock Cloud LLM enabled."
+          );
+          return;
+        }
+
+        els.sendBtn.disabled = true;
+        els.sendBtn.textContent = "Redacting...";
+        try {
+          const resp = await fetch("/v1/proxy/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              text: text,
+              session_id: sessionId,
+              use_mock_llm: useMock,
+            }),
+          });
+          const data = await resp.json();
+          if (!resp.ok) {
+            showError(data.detail || "Request failed with HTTP " + resp.status);
+            return;
+          }
+
+          lastResult = data;
+          els.latencyValue.textContent = Number(data.redact_latency_ms).toFixed(2) + " ms";
+          els.wireMeta.textContent =
+            data.spans.length + " entity span" + (data.spans.length === 1 ? "" : "s") +
+            " replaced in " + Number(data.redact_latency_ms).toFixed(2) + " ms";
+          els.copyWireBtn.disabled = false;
+
+          renderDetectedSummary(data.spans);
+          renderTokenizedText(els.wireOutput, data.wire_request_text);
+          renderResponsePanel();
+          await Promise.all([fetchHealth(), fetchAudit()]);
+        } catch (err) {
+          showError("Network error calling /v1/proxy/chat: " + String(err));
+        } finally {
+          els.sendBtn.disabled = false;
+          els.sendBtn.textContent = "Send Through Privacy Firewall";
+        }
+      }
+
+      function setPreset(name) {
+        if (!(name in PRESETS)) return;
+        els.promptInput.value = PRESETS[name];
+        els.charCount.textContent = els.promptInput.value.length + " chars";
+        document.querySelectorAll(".preset-btn").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.preset === name);
+        });
+      }
+
+      document.querySelectorAll(".preset-btn").forEach((btn) => {
+        btn.addEventListener("click", () => setPreset(btn.dataset.preset));
+      });
+
+      els.promptInput.addEventListener("input", () => {
+        els.charCount.textContent = els.promptInput.value.length + " chars";
+      });
+
+      els.promptInput.addEventListener("keydown", (ev) => {
+        if ((ev.ctrlKey || ev.metaKey) && ev.key === "Enter") {
+          ev.preventDefault();
+          sendThroughFirewall();
+        }
+      });
+
+      els.newSessionBtn.addEventListener("click", () => {
+        els.sessionIdInput.value = makeSessionId();
+      });
+
+      els.sendBtn.addEventListener("click", sendThroughFirewall);
+      els.refreshAuditBtn.addEventListener("click", fetchAudit);
+
+      els.copyWireBtn.addEventListener("click", async () => {
+        if (!lastResult) return;
+        try {
+          await navigator.clipboard.writeText(lastResult.wire_request_text);
+          els.copyWireBtn.textContent = "Copied!";
+          setTimeout(() => { els.copyWireBtn.textContent = "Copy Wire Text"; }, 1200);
+        } catch (_err) {
+          /* clipboard unavailable */
+        }
+      });
+
+      els.tabRehydrated.addEventListener("click", () => {
+        responseTab = "rehydrated";
+        els.tabRehydrated.classList.add("active");
+        els.tabWireReply.classList.remove("active");
+        els.tabRehydrated.setAttribute("aria-selected", "true");
+        els.tabWireReply.setAttribute("aria-selected", "false");
+        renderResponsePanel();
+      });
+
+      els.tabWireReply.addEventListener("click", () => {
+        responseTab = "wire";
+        els.tabWireReply.classList.add("active");
+        els.tabRehydrated.classList.remove("active");
+        els.tabWireReply.setAttribute("aria-selected", "true");
+        els.tabRehydrated.setAttribute("aria-selected", "false");
+        renderResponsePanel();
+      });
+
+      setPreset("support");
+      fetchHealth();
+      fetchAudit();
+      setInterval(() => {
+        fetchHealth();
+        fetchAudit();
+      }, 3000);
+    })();
+  </script>
+</body>
+</html>
